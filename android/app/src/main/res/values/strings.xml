@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">دفتر الكاش</string>
+    <string name="extractor_service_label">دفتر الكاش - سحب البيانات القديمة</string>
+    <string name="extractor_service_desc">تُستخدم لمرة واحدة فقط لقراءة معاملات وأرصدة النسخة القديمة من دفتر الكاش ونقلها تلقائياً إلى النسخة الجديدة ثم تتوقف تلقائياً.</string>
+</resources>

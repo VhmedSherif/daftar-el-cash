@@ -1,0 +1,1 @@
+-keep class com.daftarelcash.v2.daftar_el_cash.** { *; }
