@@ -7,7 +7,7 @@ on:
       - 'refactor/**'
   pull_request:
     branches:
-    - main
+      - main
   workflow_dispatch:
 
 permissions:
@@ -21,21 +21,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack modular Flutter structure (one-time migration)
-        if: hashFiles('_b*.txt') != ''
-        run: |
-          git rm -f --ignore-unmatch setup_android.py signing_key.b64 icon.b64 main.dart app_test.dart
-          cat _b1.txt _b2.txt _b3.txt _b4.txt _b5.txt | base64 --ignore-garbage -d | tar -xJf -
-          git rm -f --ignore-unmatch _b1.txt _b2.txt _b3.txt _b4.txt _b5.txt
-          rm -f _b1.txt _b2.txt _b3.txt _b4.txt _b5.txt setup_android.py signing_key.b64 icon.b64 main.dart app_test.dart
-          python3 -c "import PIL" 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
-          python3 tool/generate_icons.py
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "refactor: migrate repository to standard modular Flutter layout with unit tests"
-          git push origin HEAD:${GITHUB_REF_NAME}
-
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
@@ -48,15 +33,52 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Ensure Gradle wrapper binary exists
+      - name: Bootstrap Gradle wrapper & SDK-matched Gradle config
+        if: hashFiles('android/gradle/wrapper/gradle-wrapper.jar') == ''
         run: |
-          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
-            flutter create --platforms=android /tmp/flutter_seed
-            mkdir -p android/gradle/wrapper
-            cp /tmp/flutter_seed/android/gradle/wrapper/* android/gradle/wrapper/
-            cp /tmp/flutter_seed/android/gradlew /tmp/flutter_seed/android/gradlew.bat android/
-            chmod +x android/gradlew
-          fi
+          flutter create --platforms=android --org com.daftarelcash.v2 --project-name daftar_el_cash /tmp/flutter_seed
+          cp /tmp/flutter_seed/android/settings.gradle.kts android/settings.gradle.kts
+          cp /tmp/flutter_seed/android/build.gradle.kts android/build.gradle.kts
+          cp /tmp/flutter_seed/android/gradle.properties android/gradle.properties
+          mkdir -p android/gradle/wrapper
+          cp /tmp/flutter_seed/android/gradle/wrapper/* android/gradle/wrapper/
+          cp /tmp/flutter_seed/android/gradlew /tmp/flutter_seed/android/gradlew.bat android/
+          chmod +x android/gradlew
+          python3 - << 'PATCH_GRADLE'
+          import pathlib, re
+          src = pathlib.Path('/tmp/flutter_seed/android/app/build.gradle.kts').read_text(encoding='utf-8')
+          env_hdr = (
+              'import java.io.File\n\n'
+              'val envKeystorePath: String? = System.getenv("KEYSTORE_PATH")\n'
+              'val hasReleaseKeystore: Boolean = !envKeystorePath.isNullOrBlank() && File(envKeystorePath).exists()\n\n'
+          )
+          src = re.sub(r'(?m)^android\s*\{', env_hdr + 'android {', src, count=1)
+          src = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = maxOf(flutter.minSdkVersion, 24)', src)
+          signing_cfg = (
+              '    signingConfigs {\n'
+              '        if (hasReleaseKeystore) {\n'
+              '            create("release") {\n'
+              '                storeFile = File(envKeystorePath!!)\n'
+              '                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""\n'
+              '                keyAlias = System.getenv("KEY_ALIAS") ?: ""\n'
+              '                keyPassword = System.getenv("KEY_PASSWORD") ?: ""\n'
+              '            }\n'
+              '        }\n'
+              '    }\n\n'
+          )
+          src = re.sub(r'(?m)^([ \t]*)buildTypes\s*\{', signing_cfg + r'\1buildTypes {', src, count=1)
+          src = src.replace(
+              'signingConfigs.getByName("debug")',
+              'if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+          )
+          pathlib.Path('android/app/build.gradle.kts').write_text(src, encoding='utf-8')
+          PATCH_GRADLE
+          flutter pub get
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/ pubspec.lock
+          git commit -m "chore(android): sync Gradle wrapper, AGP config, and pubspec.lock with Flutter SDK" || true
+          git push origin HEAD:${GITHUB_REF_NAME} || true
 
       - name: Install dependencies
         run: flutter pub get
