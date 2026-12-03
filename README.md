@@ -1,51 +1,40 @@
-# Daftar El Cash (دفتر الكاش)
+# دفتر الكاش (Daftar El Cash v2)
 
-An Android application built with **Flutter** for managing daily financial transactions, e-wallet transfers, and customer credit/debt ledgers.
+تطبيق أندرويد مبني بإطار **Flutter** وقاعدة بيانات **SQLite** المحلية لإدارة المعاملات النقدية اليومية (إيداع وسحب وحساب الأرباح) وسجل الآجل والديون للعملاء مع النسخ الاحتياطي ونقل البيانات التلقائي.
 
-تطبيق أندرويد مبني باستخدام **Flutter** لإدارة المعاملات المالية اليومية، وحركات المحافظ الإلكترونية، وسجل الديون والآجل.
+## هيكل المشروع القياسي
 
----
+```text
+daftar-el-cash/
+├── .github/workflows/build_apk.yml   # فحص الكود وتشغيل اختبارات الوحدة وبناء APK موقّع عبر GitHub Secrets
+├── android/                          # مشروع أندرويد الأصلي (Kotlin DSL + MainActivity + LegacyExtractorService)
+├── lib/
+│   ├── main.dart                     # نقطة الدخول وثيم التطبيق (RTL)
+│   ├── models/                       # نماذج المعاملات والديون وحزم النسخ الاحتياطي
+│   ├── data/cash_database.dart       # طبقة SQLite بمعاملات ذرية (Transactions) وفهارس محسنة
+│   ├── services/                     # جسر MethodChannel ومحلل الشاشات والنصوص الذكي
+│   ├── utils/                        # تنسيق الأرقام بالقروش واستخراج أرقام الهواتف المصرية لواتساب
+│   └── ui/                           # الشاشة الرئيسية والتبويبات الأربعة المفصولة
+├── test/
+│   ├── unit/                         # اختبارات الوحدة للحسابات والمحلل وقاعدة البيانات (sqflite_common_ffi)
+│   └── widget/                       # اختبارات الواجهة والتنقل
+└── tool/generate_icons.py            # أداة توليد أيقونات التطبيق بدقة عالية
+```
 
-## Features | المميزات الرئيسية
+## إعداد التوقيع الآمن في GitHub Secrets
 
-### English
-- **Daily Transactions Screen**: Record deposits and withdrawals with automatic calculation of today's profit and total transaction volume.
-- **Credit & Debt Ledger**: Manage customer debts and credit accounts with full support for partial payments, search by name or note, and instant account statement sharing via WhatsApp.
-- **Automatic Legacy Data Migration**: Automatically imports and migrates legacy data into a structured **SQLite** database.
-- **Backup & Restore**: Full data backup and restore support in both **JSON** and **SQLite** formats.
-- **Automated Signed Releases**: Signed Android APKs are automatically built and published to the **Releases** section via **GitHub Actions**.
+لحماية التحديثات ومنع تسريب مفتاح التوقيع في المستودع العام، أضف الأسرار الأربعة التالية في **Settings -> Secrets and variables -> Actions**:
 
-### العربية
-- **شاشة معاملات اليوم**: تسجيل عمليات الإيداع والسحب مع حساب ربح اليوم وإجمالي الحركات تلقائياً.
-- **سجل الآجل والديون**: إدارة حسابات الديون والآجل مع دعم السداد الجزئي، والبحث بالاسم أو الملاحظة، ومشاركة كشف الحساب مباشرة عبر واتساب.
-- **سحب واستيراد البيانات القديمة تلقائياً**: استيراد البيانات القديمة وتحويلها تلقائياً إلى قاعدة بيانات **SQLite**.
-- **النسخ الاحتياطي والاسترجاع**: دعم كامل للنسخ الاحتياطي واستعادة البيانات بصيغتي **JSON** و **SQLite**.
-- **نشر تلقائي للنسخ الموقعة**: بناء ونشر نسخ **APK** الموقعة تلقائياً عبر **GitHub Actions** في قسم **Releases**.
+1. `KEYSTORE_BASE64`: ناتج تحويل ملف `release-keystore.jks` إلى Base64 بدون فواصل أسطر.
+2. `KEYSTORE_PASSWORD`: كلمة مرور ملف الـ Keystore.
+3. `KEY_ALIAS`: اسم المفتاح داخل الـ Keystore.
+4. `KEY_PASSWORD`: كلمة مرور المفتاح.
 
----
+## التشغيل والاختبار محلياً
 
-## Tech Stack | التقنيات المستخدمة
-
-- **Flutter** & **Dart**
-- **SQLite**
-- **Android AccessibilityService**
-- **GitHub Actions CI/CD**
-
----
-
-## Installation | طريقة التحميل والتشغيل
-
-### Download APK | تحميل التطبيق مباشرة
-Download the latest signed APK from the **Releases** section of this repository and install it on your Android device.
-
-قم بتحميل أحدث ملف **APK** موقع من قسم **Releases** في المستودع وتثبيته على جهاز الأندرويد الخاص بك.
-
-### Build from Source | البناء من المصدر
-1. **Install dependencies:**
-   ```bash
-   flutter pub get
-   ```
-2. **Build the APK:**
-   ```bash
-   flutter build apk
-   ```
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```
